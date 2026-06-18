@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excel Checker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 600;
+      color: #f8fafc;
+      margin-bottom: 4px;
+    }
+    .subtitle { color: #64748b; font-size: 0.9rem; margin-bottom: 32px; }
+
+    /* Карточки */
+    .card {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      margin-bottom: 16px;
+    }
+
+    /* Загрузка файлов */
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 580px) { .upload-grid { grid-template-columns: 1fr; } }
+
+    .drop-zone {
+      border: 2px dashed #2d3748;
+      border-radius: 10px;
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: #3b82f6;
+      background: #1e2a3a;
+    }
+    .drop-zone.has-file { border-color: #22c55e; background: #0f2a1a; }
+    .drop-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%;
+    }
+    .drop-icon { font-size: 2rem; margin-bottom: 8px; }
+    .drop-label { font-size: 0.85rem; color: #94a3b8; }
+    .drop-label strong { display: block; color: #e2e8f0; font-size: 0.95rem; margin-bottom: 4px; }
+    .file-name {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #22c55e;
+      word-break: break-all;
+    }
+
+    /* Параметры */
+    .params-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .param-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .param-row input[type=text] {
+      flex: 1;
+      background: #0f1117;
+      border: 1px solid #2d3748;
+      border-radius: 7px;
+      padding: 8px 12px;
+      color: #e2e8f0;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .param-row input[type=text]:focus { border-color: #3b82f6; }
+    .param-row label { font-size: 0.8rem; color: #64748b; white-space: nowrap; }
+    .param-row input[type=checkbox] { accent-color: #3b82f6; width: 15px; height: 15px; cursor: pointer; }
+    .btn-remove {
+      background: none; border: none; color: #ef4444;
+      cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 4px;
+      border-radius: 4px; transition: background 0.15s;
+    }
+    .btn-remove:hover { background: #2d1a1a; }
+
+    .btn-add {
+      background: none;
+      border: 1px dashed #2d3748;
+      border-radius: 7px;
+      padding: 8px 14px;
+      color: #64748b;
+      font-size: 0.85rem;
+      cursor: pointer;
+      width: 100%;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .btn-add:hover { border-color: #3b82f6; color: #3b82f6; }
+
+    /* Кнопка запуска */
+    .btn-run {
+      width: 100%;
+      background: #3b82f6;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      margin-top: 4px;
+    }
+    .btn-run:hover:not(:disabled) { background: #2563eb; }
+    .btn-run:active:not(:disabled) { transform: scale(0.99); }
+    .btn-run:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Прогресс */
+    .progress-bar {
+      height: 3px;
+      background: #2d3748;
+      border-radius: 2px;
+      margin: 16px 0;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar.active { display: block; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+      border-radius: 2px;
+      animation: progress 1.8s ease-in-out infinite;
+    }
+    @keyframes progress {
+      0%   { width: 5%;  margin-left: 0; }
+      50%  { width: 60%; margin-left: 20%; }
+      100% { width: 5%;  margin-left: 95%; }
+    }
+
+    /* Статус */
+    .status-msg {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #64748b;
+      margin: 8px 0;
+      min-height: 20px;
+    }
+
+    /* Результат */
+    .result { display: none; }
+    .result.visible { display: block; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .badge-ok  { background: #052e16; color: #22c55e; border: 1px solid #166534; }
+    .badge-err { background: #2d1a1a; color: #ef4444; border: 1px solid #7f1d1d; }
+    .result-title { font-size: 1rem; font-weight: 600; }
+
+    /* Маппинг */
+    .mapping-section { margin-bottom: 20px; }
+    .mapping-section summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #64748b;
+      user-select: none;
+      padding: 4px 0;
+    }
+    .mapping-section summary:hover { color: #94a3b8; }
+    .mapping-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 6px 10px;
+      margin-top: 12px;
+      align-items: center;
+    }
+    .mapping-col {
+      font-size: 0.8rem;
+      background: #0f1117;
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      padding: 5px 10px;
+      color: #94a3b8;
+    }
+    .mapping-arrow { color: #3b82f6; font-size: 0.8rem; text-align: center; }
+    .sheet-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 12px 0 4px;
+      grid-column: 1 / -1;
+    }
+
+    /* Ошибки */
+    .errors-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .errors-table th {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #2d3748;
+      color: #64748b;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .errors-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #1e2535;
+      vertical-align: top;
+    }
+    .errors-table tr:last-child td { border-bottom: none; }
+    .errors-table tr:hover td { background: #1e2535; }
+    .val-bad  { color: #ef4444; }
+    .val-good { color: #22c55e; }
+    .err-type-col { color: #f59e0b; font-size: 0.75rem; }
+    .sheet-tag {
+      display: inline-block;
+      background: #1e2535;
+      border: 1px solid #2d3748;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #22c55e;
+      font-size: 1.5rem;
+    }
+    .empty-state p { font-size: 0.9rem; color: #64748b; margin-top: 8px; }
+
+    .tolerance-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #2d3748;
+    }
+    .tolerance-row label { font-size: 0.85rem; color: #94a3b8; }
+    .tolerance-row input[type=number] {
+      width: 70px;
+      background: #0f1117;
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      padding: 6px 10px;
+      color: #e2e8f0;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .tolerance-row input[type=number]:focus { border-color: #3b82f6; }
+    .tolerance-row span { font-size: 0.8rem; color: #64748b; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+    <h1>Excel Checker</h1>
+    <div style="display:flex;align-items:center;gap:7px;font-size:0.8rem;color:#64748b;">
+      <span id="ollama-dot" style="width:8px;height:8px;border-radius:50%;background:#2d3748;display:inline-block;transition:background 0.3s;"></span>
+      <span id="ollama-label">Проверка Ollama...</span>
+    </div>
+  </div>
+  <p class="subtitle">Семантическая сверка двух Excel-файлов по параметрам</p>
+
+  <!-- Загрузка файлов -->
+  <div class="card">
+    <div class="card-title">Файлы для сравнения</div>
+    <div class="upload-grid">
+      <div class="drop-zone" id="zone-checked">
+        <input type="file" id="file-checked" accept=".xlsx,.xls">
+        <div class="drop-icon">📄</div>
+        <div class="drop-label">
+          <strong>Проверяемый файл</strong>
+          Нажми или перетащи .xlsx
+        </div>
+        <div class="file-name" id="name-checked"></div>
+      </div>
+      <div class="drop-zone" id="zone-reference">
+        <input type="file" id="file-reference" accept=".xlsx,.xls">
+        <div class="drop-icon">📋</div>
+        <div class="drop-label">
+          <strong>Эталонный файл</strong>
+          Нажми или перетащи .xlsx
+        </div>
+        <div class="file-name" id="name-reference"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Параметры -->
+  <div class="card">
+    <div class="card-title">Параметры для проверки</div>
+    <div class="params-list" id="params-list"></div>
+    <button class="btn-add" onclick="addParam()">+ Добавить параметр</button>
+
+    <div class="tolerance-row">
+      <label>Допуск для числовых значений:</label>
+      <input type="number" id="tolerance" value="0" min="0" max="100" step="0.1">
+      <span>%</span>
+      <label style="margin-left:16px;">
+        <input type="checkbox" id="case-sensitive" style="margin-right:5px;">
+        Учитывать регистр
+      </label>
+    </div>
+  </div>
+
+  <!-- Кнопка -->
+  <button class="btn-run" id="btn-run" onclick="runCheck()">Запустить проверку</button>
+
+  <!-- Прогресс -->
+  <div class="progress-bar" id="progress"><div class="progress-fill"></div></div>
+  <div class="status-msg" id="status-msg"></div>
+
+  <!-- Результат -->
+  <div class="card result" id="result-block">
+    <div class="result-header">
+      <span class="badge" id="result-badge"></span>
+      <span class="result-title" id="result-title"></span>
+    </div>
+
+    <!-- Маппинг -->
+    <details class="mapping-section" id="mapping-section">
+      <summary>Сопоставление колонок ▾</summary>
+      <div class="mapping-grid" id="mapping-grid"></div>
+    </details>
+
+    <!-- Таблица ошибок -->
+    <div id="errors-container"></div>
+  </div>
+</div>
+
+<script>
+  let initialParams = {{ params | tojson }};
+
+  // Проверка статуса Ollama
+  async function checkOllama() {
+    const dot = document.getElementById("ollama-dot");
+    const label = document.getElementById("ollama-label");
+    try {
+      const resp = await fetch("/ollama-status");
+      const data = await resp.json();
+      if (data.ok) {
+        dot.style.background = "#22c55e";
+        label.style.color = "#22c55e";
+        label.textContent = data.model + " ✓";
+      } else {
+        dot.style.background = "#ef4444";
+        label.style.color = "#ef4444";
+        label.textContent = data.message;
+        label.title = "Доступные модели: " + (data.available_models.join(", ") || "нет");
+      }
+    } catch {
+      dot.style.background = "#f59e0b";
+      label.style.color = "#f59e0b";
+      label.textContent = "Ollama недоступна";
+    }
+  }
+
+  // Инициализация параметров из конфига
+  window.onload = () => {
+    checkOllama();
+    initialParams.forEach(name => addParam(name, true));
+  };
+
+  function addParam(name = "", required = false) {
+    const list = document.getElementById("params-list");
+    const row = document.createElement("div");
+    row.className = "param-row";
+    row.innerHTML = `
+      <input type="text" placeholder="Название параметра" value="${name}">
+      <label><input type="checkbox" ${required ? "checked" : ""}> обязательный</label>
+      <button class="btn-remove" onclick="this.parentElement.remove()" title="Удалить">✕</button>
+    `;
+    list.appendChild(row);
+    if (!name) row.querySelector("input[type=text]").focus();
+  }
+
+  function getParams() {
+    return Array.from(document.querySelectorAll(".param-row")).map(row => ({
+      name: row.querySelector("input[type=text]").value.trim(),
+      required: row.querySelector("input[type=checkbox]").checked,
+    })).filter(p => p.name);
+  }
+
+  // Drag & drop
+  ["checked", "reference"].forEach(key => {
+    const zone = document.getElementById(`zone-${key}`);
+    const input = document.getElementById(`file-${key}`);
+    const nameEl = document.getElementById(`name-${key}`);
+
+    input.addEventListener("change", () => {
+      if (input.files[0]) {
+        nameEl.textContent = input.files[0].name;
+        zone.classList.add("has-file");
+      }
+    });
+    zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("drag-over"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+    zone.addEventListener("drop", e => {
+      e.preventDefault();
+      zone.classList.remove("drag-over");
+      const file = e.dataTransfer.files[0];
+      if (file) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        nameEl.textContent = file.name;
+        zone.classList.add("has-file");
+      }
+    });
+  });
+
+  function setStatus(msg) {
+    document.getElementById("status-msg").textContent = msg;
+  }
+
+  async function runCheck() {
+    const checkedFile = document.getElementById("file-checked").files[0];
+    const referenceFile = document.getElementById("file-reference").files[0];
+
+    if (!checkedFile || !referenceFile) {
+      setStatus("Загрузи оба файла перед запуском.");
+      return;
+    }
+
+    const params = getParams();
+    if (!params.length) {
+      setStatus("Добавь хотя бы один параметр для проверки.");
+      return;
+    }
+
+    // Сохраняем конфиг
+    await fetch("/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        parameters: params,
+        numeric_tolerance: parseFloat(document.getElementById("tolerance").value) || 0,
+        case_sensitive: document.getElementById("case-sensitive").checked,
+      }),
+    });
+
+    // Запускаем
+    const btn = document.getElementById("btn-run");
+    btn.disabled = true;
+    document.getElementById("progress").classList.add("active");
+    document.getElementById("result-block").classList.remove("visible");
+    setStatus("Парсинг файлов...");
+
+    const formData = new FormData();
+    formData.append("checked", checkedFile);
+    formData.append("reference", referenceFile);
+
+    try {
+      setStatus("Семантическое сопоставление колонок (Llama 8B)...");
+      const resp = await fetch("/check", { method: "POST", body: formData });
+      const data = await resp.json();
+
+      if (data.error) {
+        setStatus("Ошибка: " + data.error);
+        return;
+      }
+
+      setStatus("Готово.");
+      renderResult(data);
+
+    } catch (e) {
+      setStatus("Ошибка соединения: " + e.message);
+    } finally {
+      btn.disabled = false;
+      document.getElementById("progress").classList.remove("active");
+    }
+  }
+
+  function renderResult(data) {
+    const block = document.getElementById("result-block");
+    const badge = document.getElementById("result-badge");
+    const title = document.getElementById("result-title");
+
+    if (data.error_count === 0) {
+      badge.className = "badge badge-ok";
+      badge.textContent = "OK";
+      title.textContent = "Расхождений не найдено";
+    } else {
+      badge.className = "badge badge-err";
+      badge.textContent = `${data.error_count} ошибок`;
+      title.textContent = "Найдены расхождения";
+    }
+
+    // Маппинг
+    const grid = document.getElementById("mapping-grid");
+    grid.innerHTML = "";
+    for (const [sheet, info] of Object.entries(data.mapping || {})) {
+      const label = document.createElement("div");
+      label.className = "sheet-label";
+      label.style.gridColumn = "1 / -1";
+      label.textContent = `Лист: ${sheet}`;
+      grid.appendChild(label);
+
+      for (const [from, to] of Object.entries(info.mapping || {})) {
+        grid.innerHTML += `
+          <div class="mapping-col">${from}</div>
+          <div class="mapping-arrow">→</div>
+          <div class="mapping-col">${to}</div>`;
+      }
+      if (info.not_found?.length) {
+        grid.innerHTML += `<div style="grid-column:1/-1;color:#f59e0b;font-size:0.8rem;margin-top:6px;">
+          Не найдено: ${info.not_found.join(", ")}</div>`;
+      }
+    }
+
+    // Таблица ошибок
+    const cont = document.getElementById("errors-container");
+    if (data.error_count === 0) {
+      cont.innerHTML = `<div class="empty-state">✓<p>Все проверенные параметры совпадают с эталоном</p></div>`;
+    } else {
+      cont.innerHTML = `
+        <table class="errors-table">
+          <thead>
+            <tr>
+              <th>Лист</th>
+              <th>Строка</th>
+              <th>Параметр</th>
+              <th>Значение в файле</th>
+              <th>Ожидалось</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.errors.map(e => `
+              <tr>
+                <td><span class="sheet-tag">${e.sheet}</span></td>
+                <td>${e.row ?? "—"}</td>
+                <td>${e.parameter}</td>
+                <td class="val-bad">${e.value_checked ?? "—"}</td>
+                <td class="val-good">${e.value_reference ?? "—"}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>`;
+    }
+
+    block.classList.add("visible");
+    block.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+</script>
+</body>
+</html>

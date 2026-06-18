@@ -1,0 +1,14 @@
+case_sensitive: false
+numeric_tolerance: 0
+ollama:
+  base_url: http://localhost:11434
+  model: llama3:8b
+parameters:
+- name: температура нагрева
+  required: true
+- name: давление на входе
+  required: true
+- name: скорость потока
+  required: true
+- name: уровень напряжения
+  required: true
